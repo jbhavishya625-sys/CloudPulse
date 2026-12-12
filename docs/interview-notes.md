@@ -5,7 +5,7 @@
 - The React client in `client/src/main.jsx` renders the auth screen and dashboard. After sign-in it fetches services and incidents together on mount, on manual refresh, and every 15 seconds. CORS allows requests from the configured frontend origin.
 - `server/index.js` connects to MongoDB before starting Express. It starts the first monitoring cycle immediately and schedules the next tick every 60 seconds.
 - `server/app.js` defines the REST routes and the monitoring cycle. `auth.js` verifies Bearer tokens, `models.js` defines the data model, and `monitor.js` makes the HTTPS checks.
-- The deployment configuration targets a static Vite build on Vercel, a single Node.js API process on Render, and MongoDB Atlas for persistent data. The browser calls the API. Only the backend talks to MongoDB and probes services.
+- CloudPulse is deployed as a static Vite frontend on Vercel and a single Node.js API process on Render, with MongoDB Atlas for persistent data. The browser calls the API. Only the backend talks to MongoDB and probes services. [Live links and verification](../README.md#live-deployment)
 
 ## Authentication and JWT
 
@@ -55,11 +55,12 @@ The Node runner executes 57 cases. Supertest sends requests to the Express app. 
 | One history query per service would add database round trips. | The route fetches checks for all the account's service IDs in a single query and groups them in memory. The implementation uses two queries for the service list and its history. |
 | The acknowledgement response needs the updated state. | The Mongoose update uses `returnDocument: 'after'`. The API test verifies that the response contains `acknowledged`. |
 
-Some incident tests seed the database or simulate state changes before asserting the API response. The error-isolation case calls the real cycle with a deterministic probe. The README checklist covers the browser and a live outage and recovery.
+The creation, recovery, duplicate-prevention, and error-isolation tests call the monitoring cycle with controlled probe results. The live browser checks verified sign-in, sign-out, search, deletion, and data persistence. The live dashboard also recorded a healthy HTTPS check and an open incident for an intentionally unreachable test monitor. [Manual results](../README.md#manual-functionality-checklist)
 
 ## Design decisions and trade-offs
 
 - The in-process scheduler makes setup and deployment simpler. Serial probes can make a cycle longer than its interval, and multiple API instances would each run their own cycle.
+- Render Free pauses the API process after 15 minutes without inbound traffic, so checks and incident updates pause too. The first request after a spin-down can take about a minute to wake the backend. [Render idle spin-down and startup](https://render.com/docs/free#spinning-down-on-idle)
 - A single failed check opens an incident quickly. A temporary failure can therefore create an incident that resolves on the next successful check. The interface reports incidents in the dashboard.
 - A `HEAD` request limits response data. Some endpoints handle `HEAD` and `GET` differently, so the monitor measures the behavior of `HEAD`.
 - The service list batches history reads and caps the response to 100 checks per service. The database query can still return older records for grouping, and the uptime figure describes the returned check window.

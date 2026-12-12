@@ -2,12 +2,27 @@
 
 CloudPulse is a MERN dashboard for monitoring public HTTPS endpoints. It was built for the Frigga Cloud Labs Software Developer Internship assessment.
 
+## Live deployment
+
+| Resource | URL |
+| --- | --- |
+| Frontend on Vercel | [cloud-pulse-six.vercel.app](https://cloud-pulse-six.vercel.app) |
+| Backend on Render | [cloudpulse-92el.onrender.com](https://cloudpulse-92el.onrender.com) |
+| Backend health API | [GET /api/health](https://cloudpulse-92el.onrender.com/api/health) |
+| GitHub repository | [jbhavishya625-sys/CloudPulse](https://github.com/jbhavishya625-sys/CloudPulse) |
+
 ## Features
 
 - Register, sign in, and manage up to 10 monitors per account.
 - View service status, recent check history, uptime, and average latency.
 - Follow outages in the incident timeline, acknowledge open incidents, and see when services recover.
 - Search by service name, refresh manually, or let the dashboard refresh every 15 seconds.
+
+## Application screenshots
+
+The [live sign-in screen](docs/screenshots/live-sign-in.jpg) and dashboard were captured during verification. The dashboard shows one healthy public endpoint and an open incident for a deliberately unreachable test monitor.
+
+![Live CloudPulse dashboard showing service health, check history, and an open test incident](docs/screenshots/live-dashboard.jpg)
 
 ## Stack and architecture
 
@@ -45,7 +60,7 @@ server/
   render.yaml         Backend deployment blueprint
 docs/
   interview-notes.md  Architecture, testing, and design notes
-  screenshots/        Optional screenshots from verified runs
+  screenshots/        Live application and CodeZero review screenshots
 ```
 
 ## Local setup
@@ -121,7 +136,14 @@ Pop-Location
 
 The backend suite has **57 tests**. It uses Node's test runner, Supertest, and a temporary local MongoDB process started by `mongodb-memory-server`. The process needs a MongoDB test binary and loopback access. The tests do not need an Atlas account.
 
-Submission verification recorded **57 passed, 0 failed, and 0 skipped**. The backend syntax check and frontend production build passed, and both npm audits reported zero vulnerabilities. The incident lifecycle tests run the monitoring cycle with a deterministic probe result.
+| Check | Verified result |
+| --- | --- |
+| Backend syntax check | Passed |
+| Backend automated tests | **57 passed, 0 failed, 0 skipped** |
+| Frontend production build | Successful |
+| Backend and frontend `npm audit` | **0 vulnerabilities reported** in each package |
+
+The incident lifecycle tests run the monitoring cycle with deterministic probe results.
 
 ### Five added security and reliability cases
 
@@ -142,30 +164,50 @@ The shared integration app uses a test-only `createApp` option to allow 1,000 re
 3. Provide `MONGO_URI`, `JWT_SECRET`, and `CLIENT_ORIGIN` in Render. Set `CLIENT_ORIGIN` to the exact Vercel origin for CORS, including `https://` and with no trailing slash. Ensure Atlas allows the backend's connections. Render supplies `PORT` and uses `/api/health` to check the service. [Render health checks](https://render.com/docs/health-checks)
 4. Set `VITE_API_URL` in Vercel to the Render backend origin, with no trailing slash or `/api` suffix. The client appends `/api` automatically. Deploy or redeploy the frontend to pick up this build-time value, then check the live API health endpoint and complete the manual checklist. [Vite environment variables](https://vite.dev/guide/env-and-mode)
 
-Keep one active API instance for this scheduler design. A Render Free web service spins down after 15 minutes without inbound traffic. Because the monitor runs in the API process, probes and incident updates pause while the backend sleeps. They resume when an incoming request wakes the backend and startup completes. [Render Free web service limits](https://render.com/docs/free#free-web-services)
+### Render Free tier
+
+The backend runs the API and scheduler in a single process. Render spins down its Free web service after 15 minutes without inbound traffic. While the backend sleeps, monitoring checks and incident updates pause. The first request after an idle period can take about a minute while the service starts. Monitoring resumes after startup. [Render idle spin-down and startup](https://render.com/docs/free#spinning-down-on-idle)
 
 ## Manual functionality checklist
 
-Record a result only after trying the step on a local or deployed instance.
+These checks were recorded on 12 December 2026 using disposable accounts. A dash means there is no recorded manual result for that environment.
 
-- [ ] Confirm the health endpoint returns HTTP 200 and a timestamp.
-- [ ] Register, try the same email again, and verify the duplicate account error. Try both valid and incorrect login credentials.
-- [ ] Confirm a refresh keeps the session in the current tab. Sign out and verify protected requests require authentication.
-- [ ] Add a public HTTPS endpoint and check the initial pending state. Verify HTTP and private IP URLs are rejected and the dashboard enforces the account limit.
-- [ ] Wait for a completed monitoring cycle and confirm a state, check bar, uptime, average latency, and last check time are shown.
-- [ ] Use a public HTTPS endpoint you control to return a failing status, acknowledge the resulting incident, and restore the endpoint. Verify the incident resolves with a timestamp.
-- [ ] Test search, manual refresh, automatic refresh, and the layout at desktop and mobile widths.
-- [ ] Sign in again to confirm persisted data. Delete a test monitor and verify its history and incidents are removed.
+| Check | Local | Live |
+| --- | --- | --- |
+| Health endpoint returned HTTP 200 and `ok: true` | Passed | Passed |
+| Register, sign out, and sign back in | Passed | Passed |
+| Reject an incorrect password | Passed | — |
+| Add a public HTTPS monitor and show its pending state | Passed | Passed |
+| Reject an HTTP monitor URL | Passed | — |
+| Show monitor status, uptime, latency, and check history | Passed | Passed |
+| Show an open incident for a failing monitor | Passed | Passed |
+| Acknowledge an open incident | Passed | — |
+| Filter monitors by name | Passed | Passed |
+| Delete a test monitor and its related incident | Passed | Passed |
+| Keep saved monitors after signing out and signing back in | Passed | Passed |
+| Use the dashboard at a 375 px viewport | Passed | — |
 
-Keep genuine screenshots in [`docs/screenshots/`](docs/screenshots/). Include a test, audit, or AI-session screenshot only if it comes from an actual run or session.
+On the live app, a reload also confirmed the deleted monitor stayed removed while the other monitor remained. The automated suite covers incident recovery.
 
 ## AI-assisted development
 
 | Contributor | Actual contribution |
 | --- | --- |
-| Frigga CodeZero | Technical code review, security analysis, and deployment readiness review. Recommended improvements to rate-limit and JWT test coverage and per-service monitoring error isolation. |
-| Kiro | Implementation, debugging, regression fixes, code refinement, and documentation. Implemented the additional tests and monitoring change based on CodeZero's review. |
-| Developer | Manually ran and verified the baseline tests, build, and audits. Troubleshot issues and reviewed how the project works. |
-| Codex | Final readability cleanup and verification, submission documentation, and deployment configuration updates. |
+| Frigga CodeZero | Technical reviews and recommendations, including stronger rate-limit and JWT test coverage and per-service monitoring error isolation. |
+| Kiro | Implementation assistance, debugging, regression fixes, code refinement, and documentation. Helped implement the additional tests and monitoring change based on CodeZero's recommendations. |
+| Developer | Manually ran and verified the baseline tests, build, and audits, and troubleshot the project. |
+| Codex | Final readability and regression-test refinements, deployment configuration updates, browser verification, and submission documentation. |
+
+### Post-development CodeZero technical reviews
+
+These five screenshots record CodeZero's analysis and recommendations after development. Test, build, audit, and browser results are recorded in the verification sections above.
+
+| Review | Scope | Screenshot |
+| --- | --- | --- |
+| Architecture | React and Express request flow, MongoDB collections, and the in-process monitor | [Project review](docs/screenshots/01-codezero-project-review.png) |
+| Security | JWT handling, bcrypt, SSRF safeguards, input validation, and rate limiting | [Security review](docs/screenshots/02-codezero-security-review.png) |
+| Automated testing | Authentication, incident lifecycle, probe error isolation, and coverage gaps | [Testing review](docs/screenshots/03-codezero-testing.png) |
+| Monitoring | Scheduler behavior, per-service failures, metrics, incident deduplication, and recovery | [Monitoring review](docs/screenshots/04-codezero-monitoring.png) |
+| Deployment | Environment-variable handling, the Vercel CORS origin, MongoDB Atlas, and Render Free tier limits | [Deployment review](docs/screenshots/05-codezero-deployment.png) |
 
 See [interview notes](docs/interview-notes.md) for the request flow, data model, security controls, test strategy, and design trade-offs.
